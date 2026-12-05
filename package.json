@@ -1,0 +1,66 @@
+{
+  "name": "ondo-mate",
+  "productName": "OndoMate",
+  "version": "1.0.0",
+  "description": "오늘의 마음 온도와 포근 루틴을 노션 자기 탐색 저널에 바로 기록하는 데스크톱 위젯",
+  "main": "electron/main.js",
+  "author": "Ondocha Studio",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable nsis --publish never",
+    "pack": "electron-builder --dir",
+    "verify": "node tools/verify.mjs"
+  },
+  "devDependencies": {
+    "electron": "^32.2.7",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.ondochastudio.ondomate",
+    "productName": "OndoMate",
+    "copyright": "Ondocha Studio",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "app/**/*",
+      "build/*.png",
+      "build/*.ico",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "OndoMate-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "OndoMate-Widget-${version}-portable.${ext}",
+      "requestExecutionLevel": "user"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "온도메이트",
+      "artifactName": "OndoMate-Setup-${version}.${ext}"
+    }
+  }
+}

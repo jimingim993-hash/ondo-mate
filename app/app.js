@@ -1,0 +1,382 @@
+'use strict';
+
+(function () {
+  const api = window.ondomate || null;
+  const STORAGE_KEY = 'ondomate_local_v1';
+
+  const EMOTIONS = [
+    { name: '평온', emoji: '🌿' },
+    { name: '기쁨', emoji: '☀️' },
+    { name: '감사', emoji: '💛' },
+    { name: '희망', emoji: '🌱' },
+    { name: '슬픔', emoji: '🌧️' },
+    { name: '불안', emoji: '🫧' },
+    { name: '무기력', emoji: '🪫' },
+    { name: '혼란', emoji: '🌫️' },
+    { name: '분노', emoji: '🔥' }
+  ];
+
+  const ROUTINES = [
+    '충분한 수면',
+    '먹고싶은거 먹기',
+    '명상',
+    '운동',
+    '자연 산책',
+    '음악 감상',
+    '독서',
+    '일기 쓰기',
+    '저널링',
+    '목욕/스파',
+    '취미 활동'
+  ];
+
+  const DEFAULT_DB_ID = '290da987-170a-804d-b2c0-ff47fe909418';
+
+  const state = {
+    temp: 6,
+    emotion: '',
+    routines: [],
+    memo: '',
+    theme: 'light',
+    history: [],
+    notionConnected: false,
+    notionTitle: ''
+  };
+
+  function todayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function todayLabel() {
+    const d = new Date();
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    return `${d.getMonth() + 1}/${d.getDate()}(${days[d.getDay()]})`;
+  }
+
+  function tempQuote(temp) {
+    const t = Number(temp);
+    if (t <= 2) return '마음이 많이 차갑네. 오늘은 무리하지 말고 쉬어가자.';
+    if (t <= 4) return '조금 서늘한 하루야. 따뜻한 물 한 잔 마시고 숨 돌리자.';
+    if (t <= 6) return '적당히 잔잔한 하루야. 오늘도 여기까지 잘 버텼어.';
+    if (t <= 8) return '마음이 꽤 포근하네! 이 온도를 잠깐이라도 기억해 두자.';
+    return '오늘은 마음이 아주 따뜻하다! 좋은 기운을 그대로 기록해 볼까?';
+  }
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function showFeedback(el, ok, msg) {
+    el.textContent = msg;
+    el.className = `feedback-msg ${ok ? 'ok' : 'err'}`;
+    el.classList.remove('hidden');
+  }
+
+  function applyTheme(theme) {
+    state.theme = theme === 'dark' ? 'dark' : 'light';
+    document.body.classList.toggle('theme-dark', state.theme === 'dark');
+    document.body.classList.toggle('theme-light', state.theme !== 'dark');
+    const toggle = $('toggle-theme');
+    if (toggle) toggle.checked = state.theme === 'dark';
+  }
+
+  function persistLocal() {
+    const payload = {
+      temp: state.temp,
+      emotion: state.emotion,
+      routines: state.routines,
+      memo: state.memo,
+      theme: state.theme,
+      history: state.history.slice(0, 20),
+      lastDate: todayStr()
+    };
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch {}
+    if (api && api.save) api.save(payload);
+  }
+
+  function renderHero() {
+    $('temp-display').textContent = `${state.temp}° / 10°`;
+    $('temp-quote').textContent = tempQuote(state.temp);
+    $('temp-slider').value = String(state.temp);
+    $('mini-temp').textContent = `${state.temp}°`;
+
+    const found = EMOTIONS.find((e) => e.name === state.emotion);
+    $('mini-emoji').textContent = found ? found.emoji : '🌡️';
+  }
+
+  function renderEmotions() {
+    const wrap = $('emotion-chips');
+    wrap.innerHTML = '';
+    EMOTIONS.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `chip${state.emotion === item.name ? ' selected' : ''}`;
+      btn.textContent = `${item.emoji} ${item.name}`;
+      btn.addEventListener('click', () => {
+        state.emotion = state.emotion === item.name ? '' : item.name;
+        renderEmotions();
+        renderHero();
+        persistLocal();
+      });
+      wrap.appendChild(btn);
+    });
+    $('selected-emotion-label').textContent = state.emotion || '선택 안 함';
+  }
+
+  function renderRoutines() {
+    const wrap = $('routine-chips');
+    wrap.innerHTML = '';
+    ROUTINES.forEach((name) => {
+      const selected = state.routines.includes(name);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `chip${selected ? ' selected' : ''}`;
+      btn.textContent = selected ? `✓ ${name}` : name;
+      btn.addEventListener('click', () => {
+        if (selected) {
+          state.routines = state.routines.filter((r) => r !== name);
+        } else {
+          state.routines = [...state.routines, name];
+        }
+        renderRoutines();
+        persistLocal();
+      });
+      wrap.appendChild(btn);
+    });
+    $('routine-count-label').textContent = `${state.routines.length}개 체크`;
+  }
+
+  function renderNotionStatus() {
+    const pill = $('notion-status-pill');
+    if (state.notionConnected) {
+      pill.textContent = state.notionTitle ? `✓ ${state.notionTitle}` : '✓ 노션 연결됨';
+      pill.className = 'status-pill connected';
+    } else {
+      pill.textContent = '노션 미연결';
+      pill.className = 'status-pill disconnected';
+    }
+  }
+
+  function renderHistory() {
+    const list = $('history-list');
+    $('history-count').textContent = `${state.history.length}건`;
+    if (!state.history.length) {
+      list.innerHTML = '<p class="empty-history">아직 남긴 기록이 없어요. 오늘 온도를 첫 번째로 기록해 볼까요?</p>';
+      return;
+    }
+    list.innerHTML = '';
+    state.history.slice(0, 5).forEach((item) => {
+      const div = document.createElement('div');
+      div.className = 'history-item';
+
+      const top = document.createElement('div');
+      top.className = 'history-top';
+      const left = document.createElement('span');
+      left.textContent = `${item.date} · ${item.emotion || '온도 기록'} (${item.temp}°)`;
+      const right = document.createElement('span');
+      right.textContent = item.synced ? '노션 ✓' : '로컬';
+      top.appendChild(left);
+      top.appendChild(right);
+      div.appendChild(top);
+
+      if (item.memo) {
+        const memo = document.createElement('div');
+        memo.className = 'history-memo';
+        memo.textContent = item.memo;
+        div.appendChild(memo);
+      }
+      list.appendChild(div);
+    });
+  }
+
+  function setCollapsedUI(isCollapsed) {
+    $('mini-view').classList.toggle('hidden', !isCollapsed);
+    $('main-view').classList.toggle('hidden', isCollapsed);
+  }
+
+  function openSettings(open) {
+    $('home-panel').classList.toggle('hidden', open);
+    $('settings-panel').classList.toggle('hidden', !open);
+  }
+
+  async function init() {
+    $('today-date-label').textContent = todayLabel();
+
+    let saved = null;
+    if (api && api.load) {
+      saved = await api.load();
+    }
+    if (!saved) {
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
+    }
+
+    if (saved) {
+      if (typeof saved.temp === 'number') state.temp = saved.temp;
+      if (saved.theme) applyTheme(saved.theme);
+      if (Array.isArray(saved.history)) state.history = saved.history;
+      if (saved.lastDate === todayStr()) {
+        state.emotion = saved.emotion || '';
+        state.routines = Array.isArray(saved.routines) ? saved.routines : [];
+        state.memo = saved.memo || '';
+      }
+    }
+
+    $('memo-input').value = state.memo;
+
+    if (api) {
+      const cfg = await api.loadNotionConfig();
+      $('input-notion-token').value = cfg.token || '';
+      $('input-notion-db').value = cfg.databaseId || DEFAULT_DB_ID;
+      state.notionConnected = !!(cfg.token && cfg.token.trim());
+      state.notionTitle = cfg.connectedTitle || '자기 탐색 저널';
+
+      const pinned = await api.isPinned();
+      $('btn-pin').classList.toggle('active', !!pinned);
+
+      const collapsed = await api.isCollapsed();
+      setCollapsedUI(!!collapsed);
+
+      const autoStart = await api.getAutoStart();
+      $('toggle-autostart').checked = !!autoStart;
+
+      api.onCollapsed((v) => setCollapsedUI(v));
+      api.onPinChanged((v) => $('btn-pin').classList.toggle('active', !!v));
+      api.onAutoStartChanged((v) => { $('toggle-autostart').checked = !!v; });
+    } else {
+      $('input-notion-db').value = DEFAULT_DB_ID;
+    }
+
+    renderHero();
+    renderEmotions();
+    renderRoutines();
+    renderNotionStatus();
+    renderHistory();
+
+    /* 이벤트 연결 */
+    $('temp-slider').addEventListener('input', (e) => {
+      state.temp = Number(e.target.value);
+      renderHero();
+      persistLocal();
+    });
+
+    $('memo-input').addEventListener('input', (e) => {
+      state.memo = e.target.value;
+      persistLocal();
+    });
+
+    $('btn-collapse').addEventListener('click', () => {
+      if (api) api.setCollapsed(true);
+      else setCollapsedUI(true);
+    });
+
+    $('btn-expand').addEventListener('click', () => {
+      if (api) api.setCollapsed(false);
+      else setCollapsedUI(false);
+    });
+
+    $('btn-pin').addEventListener('click', async () => {
+      if (api) {
+        const next = await api.togglePin();
+        $('btn-pin').classList.toggle('active', !!next);
+      }
+    });
+
+    $('btn-hide').addEventListener('click', () => {
+      if (api) api.hideToTray();
+    });
+
+    $('btn-settings').addEventListener('click', () => openSettings(true));
+    $('btn-back').addEventListener('click', () => openSettings(false));
+
+    $('btn-toggle-token').addEventListener('click', () => {
+      const inp = $('input-notion-token');
+      const isPw = inp.type === 'password';
+      inp.type = isPw ? 'text' : 'password';
+      $('btn-toggle-token').textContent = isPw ? '숨김' : '보기';
+    });
+
+    $('toggle-theme').addEventListener('change', (e) => {
+      applyTheme(e.target.checked ? 'dark' : 'light');
+      persistLocal();
+    });
+
+    $('toggle-autostart').addEventListener('change', async (e) => {
+      if (api) await api.setAutoStart(e.target.checked);
+    });
+
+    $('btn-test-notion').addEventListener('click', async () => {
+      const fb = $('notion-cfg-feedback');
+      const token = $('input-notion-token').value.trim();
+      const databaseId = $('input-notion-db').value.trim() || DEFAULT_DB_ID;
+      if (!api) {
+        showFeedback(fb, false, 'PC 위젯(.exe)에서 실행할 때 노션 연결 테스트가 동작해요.');
+        return;
+      }
+      $('btn-test-notion').disabled = true;
+      const res = await api.testNotion({ token, databaseId });
+      $('btn-test-notion').disabled = false;
+      if (res.ok) {
+        state.notionTitle = res.title;
+        showFeedback(fb, true, `연결 성공! 데이터베이스 "${res.title}" 확인됨 ✓`);
+      } else {
+        showFeedback(fb, false, `연결 실패: ${res.error || '토큰과 페이지 연결을 확인해 주세요.'}`);
+      }
+    });
+
+    $('btn-save-notion-cfg').addEventListener('click', async () => {
+      const fb = $('notion-cfg-feedback');
+      const token = $('input-notion-token').value.trim();
+      const databaseId = $('input-notion-db').value.trim() || DEFAULT_DB_ID;
+      if (!api) return;
+      await api.saveNotionConfig({ token, databaseId, connectedTitle: state.notionTitle || '자기 탐색 저널' });
+      state.notionConnected = !!token;
+      renderNotionStatus();
+      showFeedback(fb, true, token ? '노션 설정이 저장됐어요 ✓' : '토큰이 비워졌어요.');
+    });
+
+    $('btn-save-notion').addEventListener('click', async () => {
+      const fb = $('save-feedback');
+      const btn = $('btn-save-notion');
+      const date = todayStr();
+      const title = `${date} · ${state.emotion || '마음 온도'} (${state.temp}/10)`;
+
+      const entry = {
+        title,
+        date,
+        temp: state.temp,
+        emotion: state.emotion,
+        routines: [...state.routines],
+        memo: state.memo.trim()
+      };
+
+      if (!api) {
+        state.history.unshift({ ...entry, synced: false });
+        renderHistory();
+        persistLocal();
+        showFeedback(fb, true, '로컬에 기록됐어요 (노션 연동은 PC 앱에서 동작해요).');
+        return;
+      }
+
+      btn.disabled = true;
+      const res = await api.saveNotionEntry(entry);
+      btn.disabled = false;
+
+      if (res.ok) {
+        state.history.unshift({ ...entry, synced: true, url: res.url });
+        state.memo = '';
+        $('memo-input').value = '';
+        renderHistory();
+        persistLocal();
+        showFeedback(fb, true, '노션 자기 탐색 저널에 저장됐어요 ✓');
+      } else {
+        showFeedback(fb, false, res.error || '저장에 실패했어요. 설정(⚙️)을 확인해 주세요.');
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

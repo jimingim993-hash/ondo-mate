@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>온도 메이트 · 마음 온도 위젯</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="theme-light">
+  <!-- 접힌 캡슐 모드 -->
+  <div id="mini-view" class="mini-view hidden" title="클릭해서 펼치기">
+    <div class="mini-drag-handle" title="끌어서 옮기기">⋮⋮</div>
+    <button id="btn-expand" class="mini-expand-btn" type="button" title="펼치기">
+      <span class="mini-emoji" id="mini-emoji">🌡️</span>
+      <span class="mini-temp" id="mini-temp">6°</span>
+      <span class="mini-label">온도</span>
+    </button>
+  </div>
+
+  <!-- 메인 위젯 창 -->
+  <div id="main-view" class="widget-shell">
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <span class="brand-dot"></span>
+        <span class="brand-title">온도 메이트</span>
+        <span class="brand-sub" id="today-date-label"></span>
+      </div>
+      <div class="titlebar-actions">
+        <button id="btn-pin" class="icon-btn" type="button" title="항상 위에 고정">📌</button>
+        <button id="btn-collapse" class="icon-btn" type="button" title="작게 접기">➖</button>
+        <button id="btn-settings" class="icon-btn" type="button" title="노션 연결 및 설정">⚙️</button>
+        <button id="btn-hide" class="icon-btn" type="button" title="트레이로 숨기기">✕</button>
+      </div>
+    </header>
+
+    <!-- 메인 기록 화면 -->
+    <main id="home-panel" class="panel-body">
+      <!-- 캐릭터 + 오늘 마음 온도 카드 -->
+      <section class="card hero-card">
+        <div class="hero-top">
+          <div class="dog-badge" aria-hidden="true">
+            <svg viewBox="0 0 64 64" width="46" height="46">
+              <circle cx="32" cy="34" r="24" fill="#FFF3E6" stroke="#3D2C2E" stroke-width="2.4"/>
+              <path d="M13 26 C8 14, 18 10, 22 20" fill="#F4C7A1" stroke="#3D2C2E" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M51 26 C56 14, 46 10, 42 20" fill="#F4C7A1" stroke="#3D2C2E" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="24" cy="33" r="2.6" fill="#3D2C2E"/>
+              <circle cx="40" cy="33" r="2.6" fill="#3D2C2E"/>
+              <ellipse cx="32" cy="39" rx="3.4" ry="2.5" fill="#3D2C2E"/>
+              <path d="M27 44 Q32 48 37 44" fill="none" stroke="#3D2C2E" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="19" cy="38" r="3.2" fill="#F29F8D" opacity="0.7"/>
+              <circle cx="45" cy="38" r="3.2" fill="#F29F8D" opacity="0.7"/>
+            </svg>
+          </div>
+          <div class="hero-info">
+            <div class="hero-label-row">
+              <span class="section-label">오늘 마음 온도</span>
+              <span class="temp-badge" id="temp-display">6° / 10°</span>
+            </div>
+            <p class="hero-quote" id="temp-quote">적당히 잔잔한 하루야. 오늘도 고생 많았어.</p>
+          </div>
+        </div>
+        <div class="slider-wrap">
+          <span class="slider-end">1°</span>
+          <input id="temp-slider" type="range" min="1" max="10" step="1" value="6" />
+          <span class="slider-end">10°</span>
+        </div>
+      </section>
+
+      <!-- 지금 마음 상태 -->
+      <section class="card">
+        <div class="card-head">
+          <span class="section-label">지금 마음 상태</span>
+          <span class="hint-text" id="selected-emotion-label">선택 안 함</span>
+        </div>
+        <div id="emotion-chips" class="chip-grid"></div>
+      </section>
+
+      <!-- 오늘 나를 위한 돌봄 -->
+      <section class="card">
+        <div class="card-head">
+          <span class="section-label">오늘의 포근 루틴</span>
+          <span class="hint-text" id="routine-count-label">0개 체크</span>
+        </div>
+        <div id="routine-chips" class="chip-grid small-chips"></div>
+      </section>
+
+      <!-- 한 줄 마음 메모 + 노션 저장 -->
+      <section class="card memo-card">
+        <div class="card-head">
+          <span class="section-label">한 줄 마음 메모</span>
+          <span id="notion-status-pill" class="status-pill disconnected">노션 미연결</span>
+        </div>
+        <textarea id="memo-input" rows="3" placeholder="지금 떠오르는 생각이나 오늘 있었던 작은 일을 편하게 적어 봐."></textarea>
+        <div class="action-row">
+          <button id="btn-save-notion" class="primary-btn" type="button">
+            <span>노션 자기 탐색 저널에 기록하기</span>
+          </button>
+        </div>
+        <p id="save-feedback" class="feedback-msg hidden"></p>
+      </section>
+
+      <!-- 최근 기록 미리보기 -->
+      <section class="card history-card">
+        <div class="card-head">
+          <span class="section-label">최근 남긴 마음</span>
+          <span class="hint-text" id="history-count">0건</span>
+        </div>
+        <div id="history-list" class="history-list">
+          <p class="empty-history">아직 남긴 기록이 없어요. 오늘 온도를 첫 번째로 기록해 볼까요?</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- 설정 화면 -->
+    <section id="settings-panel" class="panel-body hidden">
+      <div class="settings-nav">
+        <button id="btn-back" class="back-btn" type="button">‹ 돌아가기</button>
+        <span class="settings-title">노션 연결 & 위젯 설정</span>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="section-label">노션 자기 탐색 저널 연결</span>
+        </div>
+        <label class="field-label" for="input-notion-token">노션 통합 시크릿 (Token)</label>
+        <div class="token-row">
+          <input id="input-notion-token" type="password" placeholder="ntn_... 또는 secret_..." autocomplete="off" />
+          <button id="btn-toggle-token" class="ghost-btn" type="button">보기</button>
+        </div>
+
+        <label class="field-label" for="input-notion-db">자기 탐색 저널 데이터베이스 ID</label>
+        <input id="input-notion-db" type="text" placeholder="290da987-170a-804d-b2c0-ff47fe909418" />
+
+        <div class="settings-btn-row">
+          <button id="btn-test-notion" class="ghost-btn" type="button">연결 테스트</button>
+          <button id="btn-save-notion-cfg" class="primary-btn compact" type="button">저장하기</button>
+        </div>
+        <p id="notion-cfg-feedback" class="feedback-msg hidden"></p>
+
+        <details class="guide-box">
+          <summary>노션 토큰 30초 발급 방법</summary>
+          <ol>
+            <li><strong>notion.so/my-integrations</strong> 에서 <strong>새 API 통합</strong> 만들기 → 시크릿 복사</li>
+            <li>노션의 <strong>자기 탐색 저널</strong> 페이지 우측 상단 <strong>··· → 연결 → 방금 만든 통합</strong> 추가</li>
+            <li>위 칸에 시크릿을 붙여넣고 <strong>연결 테스트 → 저장하기</strong> 누르면 끝!</li>
+          </ol>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="section-label">위젯 환경</span>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-title">다크 모드 (밤 시간용)</div>
+            <div class="toggle-desc">따뜻한 코코아 밤 테마로 바꿔요</div>
+          </div>
+          <input id="toggle-theme" type="checkbox" class="switch" />
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="toggle-title">컴퓨터 켜면 자동 실행</div>
+            <div class="toggle-desc">윈도우를 켜면 위젯이 같이 열려요</div>
+          </div>
+          <input id="toggle-autostart" type="checkbox" class="switch" />
+        </div>
+      </div>
+
+      <div class="version-foot">온도 메이트 v1.0.0 · 온도차 스튜디오</div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
