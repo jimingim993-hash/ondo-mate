@@ -1,6 +1,6 @@
 'use strict';
 
-/* 온도 메이트 — 노션 연동 (v1.0.4)
+/* 온도 메이트 — 노션 연동 (v1.0.5)
    데이터베이스에 행을 만드는 대신, 일반 노션 페이지 한 곳 아래에
    날짜별 기록을 블록으로 차곡차곡 쌓는다. (PATCH /v1/blocks/{page_id}/children) */
 
@@ -9,6 +9,10 @@ const https = require('node:https');
 /* 지민 님의 '🌡️ 나의 온도 기록장' — 설정을 비워 두어도 바로 동작하도록 기본값으로 둔다. */
 const DEFAULT_PAGE_ID = '42eda987-170a-81a4-bfc0-e462ac7d5510';
 const DEFAULT_PAGE_URL = 'https://app.notion.com/p/42eda987170a81a4bfc0e462ac7d5510';
+
+/* v1.0.5 — 구버전이 저장해 둔 데이터베이스 ID. 지금은 일반 페이지에 쌓으므로
+   설정 파일에 이 옛 ID 가 남아 있으면 새 페이지 ID 로 옮겨 준다. */
+const LEGACY_PAGE_IDS = ['290da987-170a-804d-b2c0-ff47fe909418'];
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -29,6 +33,25 @@ function cleanNotionId(raw) {
 
 function hyphenate(hex) {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/* 옛 데이터베이스 ID(하이픈 유무 모두)인지 */
+function isLegacyPageId(raw) {
+  const id = cleanNotionId(raw);
+  return !!id && LEGACY_PAGE_IDS.includes(id);
+}
+
+/* 저장된 값이 비었거나 옛 ID 면 새 페이지 ID 로 바꾼다. 다른 값을 직접 넣은 경우엔 그대로 둔다. */
+function resolvePageId(raw) {
+  const id = cleanNotionId(raw);
+  if (!id || isLegacyPageId(id)) return DEFAULT_PAGE_ID;
+  return id;
+}
+
+function pageUrlFor(pageId) {
+  return pageId === DEFAULT_PAGE_ID
+    ? DEFAULT_PAGE_URL
+    : `https://app.notion.com/p/${String(pageId).replace(/-/g, '')}`;
 }
 
 function notionRequest(method, apiPath, token, body) {
@@ -212,6 +235,10 @@ async function appendEntry(token, rawPageId, entry) {
 module.exports = {
   DEFAULT_PAGE_ID,
   DEFAULT_PAGE_URL,
+  LEGACY_PAGE_IDS,
+  isLegacyPageId,
+  resolvePageId,
+  pageUrlFor,
   cleanNotionId,
   notionRequest,
   buildEntryBlocks,

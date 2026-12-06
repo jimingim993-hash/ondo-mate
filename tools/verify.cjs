@@ -95,3 +95,41 @@ for (const icon of ['build/icon.png', 'build/icon.ico', 'build/tray.png']) {
   }
 }
 console.log('[OK] icons present');
+
+/* ── v1.0.5: 버전 표기 일치 · 자동 업데이트 배선 · 노션 ID 마이그레이션 ── */
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const mainSrc = fs.readFileSync(path.join(root, 'electron/main.js'), 'utf8');
+const preloadSrc = fs.readFileSync(path.join(root, 'electron/preload.js'), 'utf8');
+const appJsSrc = fs.readFileSync(path.join(root, 'app/app.js'), 'utf8');
+
+const mainVersion = (mainSrc.match(/const APP_VERSION = '([0-9.]+)'/) || [])[1];
+const preloadVersion = (preloadSrc.match(/version: '([0-9.]+)'/) || [])[1];
+if (pkg.version !== '1.0.5') throw new Error(`package.json 버전이 1.0.4대: ${pkg.version}`);
+if (mainVersion !== pkg.version) throw new Error(`main.js APP_VERSION 불일치: ${mainVersion}`);
+if (preloadVersion !== pkg.version) throw new Error(`preload.js version 불일치: ${preloadVersion}`);
+if (!html.includes(`data-app-version="${pkg.version}"`)) throw new Error('index.html 에 data-app-version 이 없음');
+if (!appJsSrc.includes(`ONDOMATE_VERSION = '${pkg.version}'`)) throw new Error('app.js ONDOMATE_VERSION 불일치');
+console.log('[OK] version 1.0.5 (package.json · main · preload · index · app.js)');
+
+for (const needle of [
+  'https://jimingim993-hash.github.io/ondo-mate/',
+  "before-input-event",
+  'hardReload',
+  'checkRemoteUpdate',
+  'AUTO_UPDATE_MS',
+  'api.github.com/repos/jimingim993-hash/ondo-mate/releases/latest',
+  'OndoMate-Setup-',
+  '화면 새로고침 (F5)'
+]) {
+  if (!mainSrc.includes(needle)) throw new Error(`main.js 에 ${needle} 배선이 없음`);
+}
+console.log('[OK] F5 · 5분 웹 갱신 · GitHub 릴리스 exe 업데이트 배선');
+
+const LEGACY_ID = '290da987-170a-804d-b2c0-ff47fe909418';
+if (notion.resolvePageId(LEGACY_ID) !== notion.DEFAULT_PAGE_ID) throw new Error('하이픈 있는 옛 DB ID 마이그레이션 실패');
+if (notion.resolvePageId('290da987170a804db2c0ff47fe909418') !== notion.DEFAULT_PAGE_ID) throw new Error('32자리 옛 DB ID 마이그레이션 실패');
+if (notion.resolvePageId(`https://www.notion.so/old-290da987170a804db2c0ff47fe909418`) !== notion.DEFAULT_PAGE_ID) throw new Error('옛 DB URL 마이그레이션 실패');
+if (notion.resolvePageId('') !== notion.DEFAULT_PAGE_ID) throw new Error('빈 값 → 기본 페이지 ID 실패');
+if (notion.resolvePageId('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee') !== 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee') throw new Error('직접 지정한 페이지 ID 를 덮어씀');
+if (notion.pageUrlFor(notion.DEFAULT_PAGE_ID) !== notion.DEFAULT_PAGE_URL) throw new Error('기본 페이지 URL 불일치');
+console.log('[OK] 노션 옛 DB ID → 새 페이지 ID 마이그레이션');

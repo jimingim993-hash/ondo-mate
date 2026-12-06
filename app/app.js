@@ -1,6 +1,7 @@
 'use strict';
 
 (function () {
+  window.ONDOMATE_VERSION = '1.0.5';
   const api = window.ondomate || null;
   const STORAGE_KEY = 'ondomate_local_v1';
 
@@ -32,6 +33,19 @@
 
   /* 설정을 비워 두어도 지민 님의 '🌡️ 나의 온도 기록장'에 바로 쌓이도록 기본값을 둔다 (v1.0.4) */
   const DEFAULT_PAGE_ID = '42eda987-170a-81a4-bfc0-e462ac7d5510';
+  /* v1.0.5 — 구버전 데이터베이스 ID가 설정 파일에 남아 있으면 새 페이지 ID로 보여 준다 */
+  const LEGACY_PAGE_IDS = ['290da987-170a-804d-b2c0-ff47fe909418'];
+  function cleanId(raw) {
+    const v = String(raw || '').trim();
+    const fromUrl = v.match(/([0-9a-fA-F]{32})(?:[?#/]|$)/);
+    const hex = fromUrl ? fromUrl[1] : v.replace(/[^a-fA-F0-9]/g, '');
+    if (hex.length !== 32) return v;
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  function pageIdForInput(raw) {
+    const id = cleanId(raw);
+    return (!id || LEGACY_PAGE_IDS.includes(id)) ? DEFAULT_PAGE_ID : raw;
+  }
 
   const state = {
     temp: 6,
@@ -237,7 +251,7 @@
     if (api) {
       const cfg = await api.loadNotionConfig();
       $('input-notion-token').value = cfg.token || '';
-      $('input-notion-db').value = cfg.pageUrl || cfg.pageId || DEFAULT_PAGE_ID;
+      $('input-notion-db').value = pageIdForInput(cfg.pageUrl || cfg.pageId || DEFAULT_PAGE_ID);
       state.notionConnected = !!(cfg.token && cfg.token.trim());
       state.notionTitle = cfg.connectedTitle || '🌡️ 나의 온도 기록장';
 
