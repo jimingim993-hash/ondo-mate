@@ -97,7 +97,7 @@ for (const icon of ['build/icon.png', 'build/icon.ico', 'build/tray.png']) {
 console.log('[OK] icons present');
 
 /* ── v1.0.5: 버전 표기 일치 · 자동 업데이트 배선 · 노션 ID 마이그레이션 ── */
-const EXPECTED_VERSION = '1.0.6';
+const EXPECTED_VERSION = '1.0.7';
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const mainSrc = fs.readFileSync(path.join(root, 'electron/main.js'), 'utf8');
 const preloadSrc = fs.readFileSync(path.join(root, 'electron/preload.js'), 'utf8');
@@ -164,3 +164,14 @@ if (notion.resolvePageId('') !== notion.DEFAULT_PAGE_ID) throw new Error('빈 �
 if (notion.resolvePageId('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee') !== 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee') throw new Error('직접 지정한 페이지 ID 를 덮어씀');
 if (notion.pageUrlFor(notion.DEFAULT_PAGE_ID) !== notion.DEFAULT_PAGE_URL) throw new Error('기본 페이지 URL 불일치');
 console.log('[OK] 노션 옛 DB ID → 새 페이지 ID 마이그레이션');
+
+/* ── v1.0.7: 마음 상태 여러 개 고르기 ── */
+{
+  const blocks = notion.buildEntryBlocks({ date: '2026-12-06', temp: 7, emotion: '기쁨, 감사', emotions: ['기쁨', '감사'], title: '', memo: '', routines: ['명상', '운동'] });
+  const text = JSON.stringify(blocks);
+  if (!text.includes('기쁨, 감사')) throw new Error('여러 감정이 노션 블록에 들어가지 않음');
+  if (!text.includes('명상') || !text.includes('운동')) throw new Error('여러 루틴이 노션 블록에 들어가지 않음');
+  const ui = fs.readFileSync(path.join(root, 'app/app.js'), 'utf8');
+  if (!/emotions:\s*\[\]/.test(ui) || !ui.includes('state.emotions.includes(item.name)')) throw new Error('마음 상태 다중 선택 코드 없음');
+  console.log('[OK] 마음 상태·포근 루틴 여러 개 고르기 (노션 블록 포함)');
+}

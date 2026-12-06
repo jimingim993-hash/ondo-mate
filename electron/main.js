@@ -5,7 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const notion = require('./notion');
 
-const APP_VERSION = '1.0.6';
+const APP_VERSION = '1.0.7';
 const WIN_W = 400;               // 공부메이트와 같은 크기 (v1.0.3)
 const WIN_H = 740;
 const MINI_W = 64;

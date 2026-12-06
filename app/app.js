@@ -1,7 +1,7 @@
 'use strict';
 
 (function () {
-  window.ONDOMATE_VERSION = '1.0.6';
+  window.ONDOMATE_VERSION = '1.0.7';
   const api = window.ondomate || null;
   const STORAGE_KEY = 'ondomate_local_v1';
 
@@ -49,7 +49,7 @@
 
   const state = {
     temp: 6,
-    emotion: '',
+    emotions: [],          // v1.0.7 — 마음 상태도 여러 개 고를 수 있다 (고른 순서대로)
     routines: [],
     title: '',
     memo: '',
@@ -100,10 +100,16 @@
     if (toggle) toggle.checked = state.theme === 'dark';
   }
 
+  /* 노션·기록 목록에는 '기쁨, 감사' 처럼 이어 붙인 글자로 넘긴다 (예전 emotion 칸과 호환) */
+  function emotionText() {
+    return state.emotions.join(', ');
+  }
+
   function persistLocal() {
     const payload = {
       temp: state.temp,
-      emotion: state.emotion,
+      emotions: state.emotions,
+      emotion: emotionText(),
       routines: state.routines,
       title: state.title,
       memo: state.memo,
@@ -121,7 +127,8 @@
     $('temp-slider').value = String(state.temp);
     $('mini-temp').textContent = `${state.temp}°`;
 
-    const found = EMOTIONS.find((e) => e.name === state.emotion);
+    /* 접은 캡슐에는 처음 고른 마음의 이모지 */
+    const found = EMOTIONS.find((e) => e.name === state.emotions[0]);
     $('mini-emoji').textContent = found ? found.emoji : '🌡️';
   }
 
@@ -129,19 +136,22 @@
     const wrap = $('emotion-chips');
     wrap.innerHTML = '';
     EMOTIONS.forEach((item) => {
+      const selected = state.emotions.includes(item.name);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `chip${state.emotion === item.name ? ' selected' : ''}`;
+      btn.className = `chip${selected ? ' selected' : ''}`;
       btn.textContent = `${item.emoji} ${item.name}`;
       btn.addEventListener('click', () => {
-        state.emotion = state.emotion === item.name ? '' : item.name;
+        state.emotions = selected
+          ? state.emotions.filter((n) => n !== item.name)
+          : [...state.emotions, item.name];
         renderEmotions();
         renderHero();
         persistLocal();
       });
       wrap.appendChild(btn);
     });
-    $('selected-emotion-label').textContent = state.emotion || '선택 안 함';
+    $('selected-emotion-label').textContent = state.emotions.length ? emotionText() : '선택 안 함';
   }
 
   function renderRoutines() {
@@ -238,7 +248,11 @@
       if (saved.theme) applyTheme(saved.theme);
       if (Array.isArray(saved.history)) state.history = saved.history;
       if (saved.lastDate === todayStr()) {
-        state.emotion = saved.emotion || '';
+        /* 예전(한 개만 고르던) 기록은 emotion 글자 하나 → 배열로 옮긴다 */
+        const names = EMOTIONS.map((e) => e.name);
+        state.emotions = Array.isArray(saved.emotions)
+          ? saved.emotions.filter((n) => names.includes(n))
+          : (saved.emotion ? String(saved.emotion).split(/,\s*/).filter((n) => names.includes(n)) : []);
         state.routines = Array.isArray(saved.routines) ? saved.routines : [];
         state.title = saved.title || '';
         state.memo = saved.memo || '';
@@ -375,7 +389,8 @@
         title,
         date,
         temp: state.temp,
-        emotion: state.emotion,
+        emotion: emotionText(),
+        emotions: state.emotions.slice(),
         routines: [...state.routines],
         memo: state.memo.trim(),
         pageId
