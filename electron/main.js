@@ -5,9 +5,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const https = require('node:https');
 
-const APP_VERSION = '1.0.2';
-const WIN_W = 380;
-const WIN_H = 680;
+const APP_VERSION = '1.0.3';
+const WIN_W = 400;               // 공부메이트와 같은 크기 (v1.0.3)
+const WIN_H = 740;
 const MINI_W = 64;
 const MINI_H = 246;              // 공부메이트 접은 크기(64×246)와 같게 (v1.0.2)
 
