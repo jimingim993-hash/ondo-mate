@@ -1,7 +1,7 @@
 'use strict';
 
 (function () {
-  window.ONDOMATE_VERSION = '1.0.5';
+  window.ONDOMATE_VERSION = '1.0.6';
   const api = window.ondomate || null;
   const STORAGE_KEY = 'ondomate_local_v1';
 

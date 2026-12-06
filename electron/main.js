@@ -5,11 +5,19 @@ const path = require('node:path');
 const fs = require('node:fs');
 const notion = require('./notion');
 
-const APP_VERSION = '1.0.5';
+const APP_VERSION = '1.0.6';
 const WIN_W = 400;               // 공부메이트와 같은 크기 (v1.0.3)
 const WIN_H = 740;
 const MINI_W = 64;
 const MINI_H = 246;              // 공부메이트 접은 크기(64×246)와 같게 (v1.0.2)
+
+/* 펼쳤을 때 창 높이 (v1.0.6 — 공부메이트와 같은 계산)
+   화면 작업영역에서 40px 를 뺀 만큼만 쓴다. 작업표시줄을 침범하지 않아서
+   작은 노트북에서도 창 아래가 화면 밖으로 나가지 않는다. */
+function expandedHeightFor(area) {
+  const h = area && Number(area.height) ? Number(area.height) : WIN_H + 40;
+  return Math.max(320, Math.min(WIN_H, h - 40));
+}
 
 const DATA_DIR = path.join(app.getPath('appData'), 'OndoMate-Widget');
 try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch {}
@@ -119,7 +127,7 @@ function saveState() {
   if (collapsed) {
     miniPos = { x: b.x, y: b.y };
   } else {
-    normalBounds = { x: b.x, y: b.y, width: WIN_W, height: WIN_H };
+    normalBounds = { x: b.x, y: b.y, width: WIN_W, height: expandedHeightFor(getTargetWorkArea(b.x, b.y, WIN_W, WIN_H)) };
   }
   writeJSON(STATE_FILE, { pinned, collapsed, normalBounds, miniPos });
 }
@@ -188,9 +196,10 @@ function setCollapsed(next) {
   } else {
     miniPos = { x: cur.x, y: cur.y };
     const wa = getTargetWorkArea(cur.x, cur.y, WIN_W, WIN_H);
+    const nh = expandedHeightFor(wa);
     const nx = normalBounds ? normalBounds.x : (wa.x + wa.width - WIN_W - 24);
-    const ny = normalBounds ? normalBounds.y : (wa.y + Math.max(20, Math.round((wa.height - WIN_H) / 2)));
-    const target = clampBounds(nx, ny, WIN_W, WIN_H);
+    const ny = normalBounds ? normalBounds.y : (wa.y + Math.max(20, Math.round((wa.height - nh) / 2)));
+    const target = clampBounds(nx, ny, WIN_W, nh);
     collapsed = false;
     win.setAlwaysOnTop(pinned, 'floating');
     win.setBounds(target);
@@ -426,13 +435,13 @@ function createWindow() {
   loadState();
   const primary = screen.getPrimaryDisplay().workArea;
   const initW = collapsed ? MINI_W : WIN_W;
-  const initH = collapsed ? MINI_H : WIN_H;
+  const initH = collapsed ? MINI_H : expandedHeightFor(primary);
   const initX = collapsed
     ? (miniPos ? miniPos.x : primary.x + primary.width - MINI_W - 12)
     : (normalBounds ? normalBounds.x : primary.x + primary.width - WIN_W - 24);
   const initY = collapsed
     ? (miniPos ? miniPos.y : primary.y + 80)
-    : (normalBounds ? normalBounds.y : primary.y + Math.max(20, Math.round((primary.height - WIN_H) / 2)));
+    : (normalBounds ? normalBounds.y : primary.y + Math.max(20, Math.round((primary.height - initH) / 2)));
   const b = clampBounds(initX, initY, initW, initH);
 
   win = new BrowserWindow({

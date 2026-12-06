@@ -48,6 +48,12 @@ html, body {
   overflow: hidden;
 }
 
+/* v1.0.6 — 공부메이트 .shell{padding:6px} 와 같은 바깥 여백.
+   공부메이트와 나란히 두었을 때 카드 크기가 388×728 로 똑같아 보인다. */
+body {
+  padding: 6px;
+}
+
 .hidden {
   display: none !important;
 }
@@ -532,60 +538,70 @@ textarea:focus, input[type="text"]:focus, input[type="password"]:focus {
   padding: 6px 0 10px;
 }
 
-/* ── 접힌 캡슐 모드 ── */
+/* ── 접힌 캡슐 모드 (v1.0.6 — 공부메이트 .mini 와 같은 58px 둥근 캡슐) ──
+   64×246 창을 다 채우던 막대를 없애고, 내용 높이만큼만 그린다.
+   창 가운데에 18px 둥근 캡슐이 떠 있고, 남는 투명 영역은 캡슐 밖이다. */
 .mini-view {
-  width: 100%;
-  height: 100%;
+  position: fixed;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 58px;
+  height: auto;
   background: var(--bg);
   border: 1.5px solid var(--accent);
-  border-radius: 20px;
-  box-shadow: var(--shadow);
+  border-radius: 18px;
+  box-shadow: 0 6px 18px rgba(61, 44, 46, 0.2);
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 6px 4px;
-  gap: 6px;
+  padding: 12px 6px;
+  gap: 9px;
 }
 
 .mini-drag-handle {
   width: 100%;
   text-align: center;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-sub);
   cursor: move;
   -webkit-app-region: no-drag;
   line-height: 1;
-  padding: 2px 0;
+  padding: 0;
 }
 
 .mini-expand-btn {
-  flex: 1;
+  flex: 0 0 auto;
   width: 100%;
   border: none;
   background: var(--card-soft);
-  border-radius: 14px;
+  border-radius: 13px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
+  padding: 13px 0 11px;
   color: var(--text);
   -webkit-app-region: no-drag;
 }
 
 .mini-emoji {
-  font-size: 22px;
+  font-size: 28px;
+  line-height: 1.1;
 }
 
 .mini-temp {
   font-size: 16px;
   font-weight: 800;
+  line-height: 1.1;
   color: var(--accent);
 }
 
 .mini-label {
   font-size: 10px;
+  line-height: 1.3;
   color: var(--text-sub);
   font-weight: 600;
 }

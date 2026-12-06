@@ -97,6 +97,7 @@ for (const icon of ['build/icon.png', 'build/icon.ico', 'build/tray.png']) {
 console.log('[OK] icons present');
 
 /* ── v1.0.5: 버전 표기 일치 · 자동 업데이트 배선 · 노션 ID 마이그레이션 ── */
+const EXPECTED_VERSION = '1.0.6';
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const mainSrc = fs.readFileSync(path.join(root, 'electron/main.js'), 'utf8');
 const preloadSrc = fs.readFileSync(path.join(root, 'electron/preload.js'), 'utf8');
@@ -104,12 +105,42 @@ const appJsSrc = fs.readFileSync(path.join(root, 'app/app.js'), 'utf8');
 
 const mainVersion = (mainSrc.match(/const APP_VERSION = '([0-9.]+)'/) || [])[1];
 const preloadVersion = (preloadSrc.match(/version: '([0-9.]+)'/) || [])[1];
-if (pkg.version !== '1.0.5') throw new Error(`package.json 버전이 1.0.4대: ${pkg.version}`);
+if (pkg.version !== EXPECTED_VERSION) throw new Error(`package.json 버전이 ${EXPECTED_VERSION} 이 아님: ${pkg.version}`);
 if (mainVersion !== pkg.version) throw new Error(`main.js APP_VERSION 불일치: ${mainVersion}`);
 if (preloadVersion !== pkg.version) throw new Error(`preload.js version 불일치: ${preloadVersion}`);
 if (!html.includes(`data-app-version="${pkg.version}"`)) throw new Error('index.html 에 data-app-version 이 없음');
 if (!appJsSrc.includes(`ONDOMATE_VERSION = '${pkg.version}'`)) throw new Error('app.js ONDOMATE_VERSION 불일치');
-console.log('[OK] version 1.0.5 (package.json · main · preload · index · app.js)');
+if (!html.includes(`온도 메이트 v${pkg.version}`)) throw new Error('index.html 설정 화면 버전 표기가 다름');
+console.log(`[OK] version ${pkg.version} (package.json · main · preload · index · app.js)`);
+
+/* ── v1.0.6: 접힘 캡슐·펼침 여백을 공부메이트와 같게 ── */
+const cssSrc = fs.readFileSync(path.join(root, 'app/styles.css'), 'utf8');
+const miniBlock = (cssSrc.match(/\.mini-view\s*\{([^}]*)\}/) || [])[1];
+if (!miniBlock) throw new Error('.mini-view 규칙을 찾지 못함');
+for (const needle of [
+  'position: fixed',
+  'right: 3px',
+  'top: 50%',
+  'transform: translateY(-50%)',
+  'width: 58px',
+  'height: auto',
+  'padding: 12px 6px',
+  'gap: 9px',
+  'border-radius: 18px'
+]) {
+  if (!miniBlock.includes(needle)) throw new Error(`.mini-view 에 '${needle}' 가 없음 (공부메이트 .mini 와 같은 캡슐)`);
+}
+if (/width:\s*100%/.test(miniBlock) || /height:\s*100%/.test(miniBlock)) {
+  throw new Error('.mini-view 가 아직 64×246 창을 다 채우는 막대 (width/height: 100%)');
+}
+if (!/body\s*\{[^}]*padding:\s*6px/.test(cssSrc)) {
+  throw new Error('body 바깥 여백 6px 이 없음 (공부메이트 .shell padding:6px 와 같은 카드 크기)');
+}
+if (!/function expandedHeightFor\s*\(\s*area\s*\)/.test(mainSrc)) throw new Error('main.js 에 expandedHeightFor 가 없음');
+if (!/Math\.min\(WIN_H,\s*h - 40\)/.test(mainSrc)) throw new Error('펼친 높이 계산이 Math.min(WIN_H, 작업영역 - 40) 이 아님');
+const heightUses = (mainSrc.match(/expandedHeightFor\(/g) || []).length;
+if (heightUses < 4) throw new Error(`expandedHeightFor 사용처가 ${heightUses}곳뿐 (createWindow·setCollapsed·saveState 모두 필요)`);
+console.log('[OK] v1.0.6 — 접힘 캡슐 58px×내용높이·18px 둥글게, 펼침 여백 6px·높이 Math.min(WIN_H, 작업영역-40)');
 
 for (const needle of [
   'https://jimingim993-hash.github.io/ondo-mate/',

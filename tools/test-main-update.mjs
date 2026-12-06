@@ -18,13 +18,16 @@ import path from 'node:path';
 
 const MAIN = path.resolve(import.meta.dirname, '..', 'electron', 'main.js');
 const REMOTE = 'https://jimingim993-hash.github.io/ondo-mate/';
-const APP_VERSION = '1.0.5';
+/* 버전은 package.json 을 따른다 — 버전을 올릴 때마다 테스트를 고치지 않게 (v1.0.6) */
+const APP_VERSION = JSON.parse(readFileSync(path.resolve(import.meta.dirname, '..', 'package.json'), 'utf8')).version;
+const NEXT_VERSION = (() => { const p = APP_VERSION.split('.').map(Number); p[2] += 1; return p.join('.'); })();
+const PREV_VERSION = (() => { const p = APP_VERSION.split('.').map(Number); p[2] -= 1; return p.join('.'); })();
 const NEW_PAGE_ID = '42eda987-170a-81a4-bfc0-e462ac7d5510';
 const OLD_PAGE_ID = '290da987-170a-804d-b2c0-ff47fe909418';
 
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
-function makeFake({ appData, remoteVersion = null, loadURLRejects = false, page = null }) {
+function makeFake({ appData, remoteVersion = null, loadURLRejects = false, page = null, screenHeight = 1040 }) {
   let currentRemote = remoteVersion;
   const calls = {
     loadURL: [], loadFile: [], cleared: [], setPath: [], quit: 0, created: null,
@@ -90,7 +93,7 @@ function makeFake({ appData, remoteVersion = null, loadURLRejects = false, page 
   }
 
   const appHandlers = {};
-  const displays = [{ workArea: { x: 0, y: 0, width: 1920, height: 1040 } }];
+  const displays = [{ workArea: { x: 0, y: 0, width: 1920, height: screenHeight } }];
 
   const electron = {
     app: {
@@ -200,11 +203,11 @@ ok = await run('A) 기본 → 내장 먼저 · 웹 버전 같으면 내장 유�
     && c.cleared.some((x) => x.includes('serviceworkers'));
 }) && ok;
 
-ok = await run('B) 웹에 더 새 버전 → 웹 화면으로 전환', { remoteVersion: '1.0.6' }, (c) => {
+ok = await run('B) 웹에 더 새 버전 → 웹 화면으로 전환', { remoteVersion: NEXT_VERSION }, (c) => {
   return c.loadFile.length === 1 && c.loadURL.length === 1 && c.loadURL[0][0] === REMOTE;
 }) && ok;
 
-ok = await run('C) 웹이 낡은 버전(1.0.4) → 내장 유지', { remoteVersion: '1.0.4' }, (c) => {
+ok = await run(`C) 웹이 낡은 버전(${PREV_VERSION}) → 내장 유지`, { remoteVersion: PREV_VERSION }, (c) => {
   return c.loadFile.length === 1 && c.loadURL.length === 0;
 }) && ok;
 
@@ -213,8 +216,8 @@ ok = await run('D) 오프라인 → 내장 화면 그대로', { remoteVersion: n
 }) && ok;
 
 ok = await run('E) 웹 화면에 브리지·화면 요소 없음 → 내장으로 폴백', {
-  remoteVersion: '1.0.6',
-  page: { bridge: false, version: '1.0.6', ui: true }
+  remoteVersion: NEXT_VERSION,
+  page: { bridge: false, version: NEXT_VERSION, ui: true }
 }, (c) => {
   return c.loadURL.length === 1 && c.loadFile.length === 2 && loadedLocalLast(c);
 }) && ok;
@@ -222,7 +225,7 @@ ok = await run('E) 웹 화면에 브리지·화면 요소 없음 → 내장으�
 ok = await run('F) F5 → 캐시 비우고 새 버전 화면으로', {
   remoteVersion: APP_VERSION,
   after: async (fake) => {
-    fake.setRemote('1.0.6');
+    fake.setRemote(NEXT_VERSION);
     const ev = { prevented: 0, preventDefault() { this.prevented++; } };
     fake.wcHandlers['before-input-event'](ev, { type: 'keyDown', key: 'F5' });
     await wait(240);
@@ -233,7 +236,7 @@ ok = await run('F) F5 → 캐시 비우고 새 버전 화면으로', {
 
 ok = await run('G) 5분 주기 확인 → 새 버전이 생기면 자동 전환', {
   remoteVersion: APP_VERSION,
-  after: async (fake) => { fake.setRemote('1.0.6'); await fake.tickAuto(); }
+  after: async (fake) => { fake.setRemote(NEXT_VERSION); await fake.tickAuto(); }
 }, (c) => c.loadURL.length === 1 && c.loadURL[0][0] === REMOTE) && ok;
 
 ok = await run('H) 구버전 DB ID → 새 페이지 ID로 옮김 (토큰 유지)', {
@@ -266,6 +269,33 @@ ok = await run('J) 트레이 메뉴 — 항상 위·화면 새로고침 포함',
   const labels = tpl.filter((x) => x.label).map((x) => x.label);
   return labels.includes('항상 위에 고정') && labels.includes('화면 새로고침 (F5)')
     && tpl.find((x) => x.label === '항상 위에 고정').type === 'checkbox';
+}) && ok;
+
+/* v1.0.6 — 펼친 높이는 화면 작업영역 - 40 (공부메이트와 같은 계산) */
+ok = await run('K) 펼친 창 높이 = 작업영역(1040) - 40 이되 최대 740', { remoteVersion: APP_VERSION }, (c) => {
+  return c.created.width === 400 && c.created.height === 740;
+}) && ok;
+
+ok = await run('L) 작은 화면(작업영역 700) → 펼친 높이 660 으로 작업표시줄 침범 없음', {
+  remoteVersion: APP_VERSION,
+  screenHeight: 700
+}, (c) => {
+  return c.created.width === 400 && c.created.height === 660 && c.bw.bounds.height === 660;
+}) && ok;
+
+ok = await run('M) 작은 화면에서 접기 → 펼치기 왕복해도 높이 660 유지', {
+  remoteVersion: APP_VERSION,
+  screenHeight: 700,
+  after: async (fake) => {
+    fake.calls.events['win:collapse'](null, true);
+    await wait(20);
+    fake.calls.collapsedSize = { ...fake.calls.bw.bounds };
+    fake.calls.events['win:collapse'](null, false);
+    await wait(20);
+  }
+}, (c) => {
+  const mini = c.collapsedSize || {};
+  return mini.width === 64 && mini.height === 246 && c.bw.bounds.width === 400 && c.bw.bounds.height === 660;
 }) && ok;
 
 console.log(ok ? '\nALL PASS' : '\nSOME FAILED');
