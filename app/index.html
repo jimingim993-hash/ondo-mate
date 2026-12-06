@@ -84,16 +84,17 @@
         <div id="routine-chips" class="chip-grid small-chips"></div>
       </section>
 
-      <!-- 한 줄 마음 메모 + 노션 저장 -->
+      <!-- 오늘의 제목·한 줄 마음 메모 + 노션 저장 -->
       <section class="card memo-card">
         <div class="card-head">
-          <span class="section-label">한 줄 마음 메모</span>
+          <span class="section-label">오늘의 기록</span>
           <span id="notion-status-pill" class="status-pill disconnected">노션 미연결</span>
         </div>
+        <input id="title-input" class="title-input" type="text" maxlength="60" placeholder="오늘 하루를 한 마디로 (선택)" autocomplete="off" />
         <textarea id="memo-input" rows="3" placeholder="지금 떠오르는 생각이나 오늘 있었던 작은 일을 편하게 적어 봐."></textarea>
         <div class="action-row">
           <button id="btn-save-notion" class="primary-btn" type="button">
-            <span>노션 자기 탐색 저널에 기록하기</span>
+            <span>온도 기록장에 쌓기</span>
           </button>
         </div>
         <p id="save-feedback" class="feedback-msg hidden"></p>
@@ -120,7 +121,7 @@
 
       <div class="card">
         <div class="card-head">
-          <span class="section-label">노션 자기 탐색 저널 연결</span>
+          <span class="section-label">노션 온도 기록장 연결</span>
         </div>
         <label class="field-label" for="input-notion-token">노션 통합 시크릿 (Token)</label>
         <div class="token-row">
@@ -128,8 +129,9 @@
           <button id="btn-toggle-token" class="ghost-btn" type="button">보기</button>
         </div>
 
-        <label class="field-label" for="input-notion-db">자기 탐색 저널 데이터베이스 ID</label>
-        <input id="input-notion-db" type="text" placeholder="290da987-170a-804d-b2c0-ff47fe909418" />
+        <label class="field-label" for="input-notion-db">기록을 쌓을 노션 페이지 (URL 또는 ID)</label>
+        <input id="input-notion-db" type="text" placeholder="https://app.notion.com/p/42eda987170a81a4bfc0e462ac7d5510" />
+        <p class="field-hint">일반 노션 페이지면 어디든 돼요. 페이지 URL을 그대로 붙여넣으면 ID를 알아서 찾아요.</p>
 
         <div class="settings-btn-row">
           <button id="btn-test-notion" class="ghost-btn" type="button">연결 테스트</button>
@@ -141,8 +143,8 @@
           <summary>노션 토큰 30초 발급 방법</summary>
           <ol>
             <li><strong>notion.so/my-integrations</strong> 에서 <strong>새 API 통합</strong> 만들기 → 시크릿 복사</li>
-            <li>노션의 <strong>자기 탐색 저널</strong> 페이지 우측 상단 <strong>··· → 연결 → 방금 만든 통합</strong> 추가</li>
-            <li>위 칸에 시크릿을 붙여넣고 <strong>연결 테스트 → 저장하기</strong> 누르면 끝!</li>
+            <li>기록을 쌓을 노션 페이지 우측 상단 <strong>··· → 연결 → 방금 만든 통합</strong> 추가</li>
+            <li>위 칸에 시크릿과 페이지 URL을 붙여넣고 <strong>연결 테스트 → 저장하기</strong> 누르면 끝!</li>
           </ol>
         </details>
       </div>
@@ -167,7 +169,7 @@
         </div>
       </div>
 
-      <div class="version-foot">온도 메이트 v1.0.3 · 온도차 스튜디오</div>
+      <div class="version-foot">온도 메이트 v1.0.4 · 온도차 스튜디오</div>
     </section>
   </div>
 

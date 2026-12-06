@@ -3,9 +3,9 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, screen, nativeImage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const https = require('node:https');
+const notion = require('./notion');
 
-const APP_VERSION = '1.0.3';
+const APP_VERSION = '1.0.4';
 const WIN_W = 400;               // 공부메이트와 같은 크기 (v1.0.3)
 const WIN_H = 740;
 const MINI_W = 64;
@@ -20,7 +20,7 @@ const NOTION_FILE = path.join(DATA_DIR, 'notion-config.json');
 const STATE_FILE = path.join(DATA_DIR, 'window-state.json');
 const LOCAL_INDEX = path.join(__dirname, '..', 'app', 'index.html');
 
-const DEFAULT_DATABASE_ID = '290da987-170a-804d-b2c0-ff47fe909418';
+const DEFAULT_PAGE_ID = notion.DEFAULT_PAGE_ID;
 
 let win = null;
 let tray = null;
@@ -233,54 +233,7 @@ function createWindow() {
   });
 }
 
-/* ── Notion HTTPS 요청 헬퍼 ─────────────────── */
-function cleanNotionId(raw) {
-  const hex = String(raw || '').replace(/[^a-fA-F0-9]/g, '');
-  if (hex.length !== 32) return String(raw || '').trim();
-  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
-}
-
-function notionRequest(method, apiPath, token, body) {
-  return new Promise((resolve) => {
-    const payload = body ? JSON.stringify(body) : null;
-    const req = https.request({
-      hostname: 'api.notion.com',
-      port: 443,
-      path: apiPath,
-      method,
-      headers: {
-        'Authorization': `Bearer ${String(token || '').trim()}`,
-        'Notion-Version': '2022-06-28',
-        'Content-Type': 'application/json',
-        ...(payload ? { 'Content-Length': Buffer.byteLength(payload, 'utf8') } : {})
-      }
-    }, (res) => {
-      let data = '';
-      res.on('data', (chunk) => { data += chunk; });
-      res.on('end', () => {
-        try {
-          const parsed = JSON.parse(data || '{}');
-          if (res.statusCode >= 200 && res.statusCode < 300) {
-            resolve({ ok: true, status: res.statusCode, data: parsed });
-          } else {
-            resolve({ ok: false, status: res.statusCode, error: parsed.message || `HTTP ${res.statusCode}`, code: parsed.code });
-          }
-        } catch {
-          resolve({ ok: false, status: res.statusCode, error: '노션 응답을 읽지 못했어요.' });
-        }
-      });
-    });
-    req.on('error', (err) => {
-      resolve({ ok: false, status: 0, error: err.message || '네트워크 연결 오류' });
-    });
-    req.setTimeout(12000, () => {
-      req.destroy(new Error('요청 시간이 초과됐어요.'));
-    });
-    if (payload) req.write(payload);
-    req.end();
-  });
-}
-
+/* 노션 요청·블록 만들기는 electron/notion.js 에 있다 (v1.0.4: 일반 페이지에 누적) */
 /* ── IPC 핸들러 ────────────────────────────── */
 ipcMain.handle('data:load', () => readJSON(DATA_FILE, null));
 ipcMain.on('data:save', (_e, json) => {
@@ -298,15 +251,18 @@ ipcMain.handle('notion:loadConfig', () => {
   const cfg = readJSON(NOTION_FILE, {});
   return {
     token: String(cfg.token || ''),
-    databaseId: String(cfg.databaseId || DEFAULT_DATABASE_ID),
+    pageId: String(cfg.pageId || DEFAULT_PAGE_ID),
+    pageUrl: String(cfg.pageUrl || notion.DEFAULT_PAGE_URL),
     connectedTitle: String(cfg.connectedTitle || '')
   };
 });
 
 ipcMain.handle('notion:saveConfig', (_e, cfg) => {
+  const pageId = notion.cleanNotionId((cfg && cfg.pageId) || DEFAULT_PAGE_ID) || DEFAULT_PAGE_ID;
   const next = {
     token: String((cfg && cfg.token) || '').trim(),
-    databaseId: cleanNotionId((cfg && cfg.databaseId) || DEFAULT_DATABASE_ID),
+    pageId,
+    pageUrl: String((cfg && cfg.pageUrl) || `https://app.notion.com/p/${pageId.replace(/-/g, '')}`),
     connectedTitle: String((cfg && cfg.connectedTitle) || '')
   };
   writeJSON(NOTION_FILE, next);
@@ -315,65 +271,15 @@ ipcMain.handle('notion:saveConfig', (_e, cfg) => {
 
 ipcMain.handle('notion:test', async (_e, cfg) => {
   const token = String((cfg && cfg.token) || '').trim();
-  const dbId = cleanNotionId((cfg && cfg.databaseId) || DEFAULT_DATABASE_ID);
-  if (!token) return { ok: false, error: '노션 통합 시크릿 토큰을 입력해 주세요.' };
-  const res = await notionRequest('GET', `/v1/databases/${dbId}`, token);
-  if (!res.ok) return res;
-  const titleArr = (res.data && res.data.title) || [];
-  const title = titleArr.map((t) => t.plain_text || '').join('') || '자기 탐색 저널';
-  return { ok: true, title, databaseId: dbId };
+  const pageId = notion.cleanNotionId((cfg && cfg.pageId) || DEFAULT_PAGE_ID);
+  return notion.testPage(token, pageId);
 });
 
 ipcMain.handle('notion:saveEntry', async (_e, entry) => {
   const cfg = readJSON(NOTION_FILE, {});
   const token = String((entry && entry.token) || cfg.token || '').trim();
-  const dbId = cleanNotionId((entry && entry.databaseId) || cfg.databaseId || DEFAULT_DATABASE_ID);
-  if (!token) return { ok: false, error: '설정(⚙️)에서 노션 토큰을 먼저 연결해 주세요.' };
-
-  const titleText = String((entry && entry.title) || '').trim() || `${entry.date} · 마음 기록`;
-  const props = {
-    '제목': { title: [{ text: { content: titleText } }] },
-    '날짜': { date: { start: String(entry.date) } },
-    '감정 강도': { number: Number(entry.temp) || 5 }
-  };
-  if (entry.emotion) {
-    props['감정 상태'] = { select: { name: String(entry.emotion) } };
-  }
-  if (Array.isArray(entry.routines) && entry.routines.length > 0) {
-    props['자기 돌봄 활동'] = { multi_select: entry.routines.map((name) => ({ name: String(name) })) };
-  }
-  if (entry.memo && String(entry.memo).trim()) {
-    props['생각의 흐름'] = { rich_text: [{ text: { content: String(entry.memo).trim().slice(0, 1900) } }] };
-  }
-
-  const children = [];
-  const summaryLine = `오늘 마음 온도 ${entry.temp}/10 · 감정: ${entry.emotion || '미선택'}${entry.routines && entry.routines.length ? ' · 돌봄: ' + entry.routines.join(', ') : ''}`;
-  children.push({
-    object: 'block',
-    type: 'callout',
-    callout: {
-      icon: { type: 'emoji', emoji: '🌡️' },
-      rich_text: [{ type: 'text', text: { content: summaryLine } }]
-    }
-  });
-  if (entry.memo && String(entry.memo).trim()) {
-    children.push({
-      object: 'block',
-      type: 'paragraph',
-      paragraph: {
-        rich_text: [{ type: 'text', text: { content: String(entry.memo).trim() } }]
-      }
-    });
-  }
-
-  const res = await notionRequest('POST', '/v1/pages', token, {
-    parent: { database_id: dbId },
-    icon: { type: 'emoji', emoji: '🧡' },
-    properties: props,
-    children
-  });
-  if (!res.ok) return res;
-  return { ok: true, id: res.data.id, url: res.data.url || '' };
+  const pageId = notion.cleanNotionId((entry && entry.pageId) || cfg.pageId || DEFAULT_PAGE_ID);
+  return notion.appendEntry(token, pageId, entry);
 });
 
 ipcMain.on('win:collapse', (_e, v) => setCollapsed(v));

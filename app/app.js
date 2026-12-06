@@ -30,12 +30,14 @@
     '취미 활동'
   ];
 
-  const DEFAULT_DB_ID = '290da987-170a-804d-b2c0-ff47fe909418';
+  /* 설정을 비워 두어도 지민 님의 '🌡️ 나의 온도 기록장'에 바로 쌓이도록 기본값을 둔다 (v1.0.4) */
+  const DEFAULT_PAGE_ID = '42eda987-170a-81a4-bfc0-e462ac7d5510';
 
   const state = {
     temp: 6,
     emotion: '',
     routines: [],
+    title: '',
     memo: '',
     theme: 'light',
     history: [],
@@ -89,6 +91,7 @@
       temp: state.temp,
       emotion: state.emotion,
       routines: state.routines,
+      title: state.title,
       memo: state.memo,
       theme: state.theme,
       history: state.history.slice(0, 20),
@@ -176,7 +179,9 @@
       const top = document.createElement('div');
       top.className = 'history-top';
       const left = document.createElement('span');
-      left.textContent = `${item.date} · ${item.emotion || '온도 기록'} (${item.temp}°)`;
+      left.textContent = item.title
+        ? `${item.date} · ${item.title} (${item.temp}°)`
+        : `${item.date} · ${item.emotion || '온도 기록'} (${item.temp}°)`;
       const right = document.createElement('span');
       right.textContent = item.synced ? '노션 ✓' : '로컬';
       top.appendChild(left);
@@ -221,18 +226,20 @@
       if (saved.lastDate === todayStr()) {
         state.emotion = saved.emotion || '';
         state.routines = Array.isArray(saved.routines) ? saved.routines : [];
+        state.title = saved.title || '';
         state.memo = saved.memo || '';
       }
     }
 
+    $('title-input').value = state.title;
     $('memo-input').value = state.memo;
 
     if (api) {
       const cfg = await api.loadNotionConfig();
       $('input-notion-token').value = cfg.token || '';
-      $('input-notion-db').value = cfg.databaseId || DEFAULT_DB_ID;
+      $('input-notion-db').value = cfg.pageUrl || cfg.pageId || DEFAULT_PAGE_ID;
       state.notionConnected = !!(cfg.token && cfg.token.trim());
-      state.notionTitle = cfg.connectedTitle || '자기 탐색 저널';
+      state.notionTitle = cfg.connectedTitle || '🌡️ 나의 온도 기록장';
 
       const pinned = await api.isPinned();
       $('btn-pin').classList.toggle('active', !!pinned);
@@ -247,7 +254,7 @@
       api.onPinChanged((v) => $('btn-pin').classList.toggle('active', !!v));
       api.onAutoStartChanged((v) => { $('toggle-autostart').checked = !!v; });
     } else {
-      $('input-notion-db').value = DEFAULT_DB_ID;
+      $('input-notion-db').value = DEFAULT_PAGE_ID;
     }
 
     renderHero();
@@ -265,6 +272,11 @@
 
     $('memo-input').addEventListener('input', (e) => {
       state.memo = e.target.value;
+      persistLocal();
+    });
+
+    $('title-input').addEventListener('input', (e) => {
+      state.title = e.target.value;
       persistLocal();
     });
 
@@ -311,17 +323,17 @@
     $('btn-test-notion').addEventListener('click', async () => {
       const fb = $('notion-cfg-feedback');
       const token = $('input-notion-token').value.trim();
-      const databaseId = $('input-notion-db').value.trim() || DEFAULT_DB_ID;
+      const pageId = $('input-notion-db').value.trim() || DEFAULT_PAGE_ID;
       if (!api) {
         showFeedback(fb, false, 'PC 위젯(.exe)에서 실행할 때 노션 연결 테스트가 동작해요.');
         return;
       }
       $('btn-test-notion').disabled = true;
-      const res = await api.testNotion({ token, databaseId });
+      const res = await api.testNotion({ token, pageId });
       $('btn-test-notion').disabled = false;
       if (res.ok) {
         state.notionTitle = res.title;
-        showFeedback(fb, true, `연결 성공! 데이터베이스 "${res.title}" 확인됨 ✓`);
+        showFeedback(fb, true, `연결 성공! 페이지 "${res.title}" 확인됨 ✓`);
       } else {
         showFeedback(fb, false, `연결 실패: ${res.error || '토큰과 페이지 연결을 확인해 주세요.'}`);
       }
@@ -330,9 +342,9 @@
     $('btn-save-notion-cfg').addEventListener('click', async () => {
       const fb = $('notion-cfg-feedback');
       const token = $('input-notion-token').value.trim();
-      const databaseId = $('input-notion-db').value.trim() || DEFAULT_DB_ID;
+      const pageId = $('input-notion-db').value.trim() || DEFAULT_PAGE_ID;
       if (!api) return;
-      await api.saveNotionConfig({ token, databaseId, connectedTitle: state.notionTitle || '자기 탐색 저널' });
+      await api.saveNotionConfig({ token, pageId, connectedTitle: state.notionTitle || '🌡️ 나의 온도 기록장' });
       state.notionConnected = !!token;
       renderNotionStatus();
       showFeedback(fb, true, token ? '노션 설정이 저장됐어요 ✓' : '토큰이 비워졌어요.');
@@ -342,7 +354,8 @@
       const fb = $('save-feedback');
       const btn = $('btn-save-notion');
       const date = todayStr();
-      const title = `${date} · ${state.emotion || '마음 온도'} (${state.temp}/10)`;
+      const pageId = $('input-notion-db').value.trim() || DEFAULT_PAGE_ID;
+      const title = state.title.trim();
 
       const entry = {
         title,
@@ -350,7 +363,8 @@
         temp: state.temp,
         emotion: state.emotion,
         routines: [...state.routines],
-        memo: state.memo.trim()
+        memo: state.memo.trim(),
+        pageId
       };
 
       if (!api) {
@@ -366,12 +380,14 @@
       btn.disabled = false;
 
       if (res.ok) {
-        state.history.unshift({ ...entry, synced: true, url: res.url });
+        state.history.unshift({ ...entry, synced: true });
+        state.title = '';
         state.memo = '';
+        $('title-input').value = '';
         $('memo-input').value = '';
         renderHistory();
         persistLocal();
-        showFeedback(fb, true, '노션 자기 탐색 저널에 저장됐어요 ✓');
+        showFeedback(fb, true, '온도 기록장에 차곡차곡 쌓였어요 ✓');
       } else {
         showFeedback(fb, false, res.error || '저장에 실패했어요. 설정(⚙️)을 확인해 주세요.');
       }

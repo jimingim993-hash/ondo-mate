@@ -309,6 +309,19 @@ textarea:focus, input[type="text"]:focus, input[type="password"]:focus {
   border-color: var(--accent);
 }
 
+/* 오늘의 제목 (선택) — v1.0.4 */
+.title-input {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.field-hint {
+  margin: 4px 0 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-sub);
+}
+
 .action-row {
   margin-top: 8px;
 }
