@@ -11,7 +11,7 @@
     "start": "electron .",
     "dist": "electron-builder --win portable nsis --publish never",
     "pack": "electron-builder --dir",
-    "verify": "node tools/verify.mjs"
+    "verify": "node tools/verify.cjs"
   },
   "devDependencies": {
     "electron": "^32.2.7",
