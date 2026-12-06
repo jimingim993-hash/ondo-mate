@@ -5,7 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const https = require('node:https');
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.0.1';
 const WIN_W = 380;
 const WIN_H = 680;
 const MINI_W = 64;
@@ -378,6 +378,36 @@ ipcMain.handle('notion:saveEntry', async (_e, entry) => {
 
 ipcMain.on('win:collapse', (_e, v) => setCollapsed(v));
 ipcMain.handle('win:isCollapsed', () => collapsed);
+
+/* ── 아무 데나 끌어 옮기기 (v1.0.1) ──
+   화면에서 끌기 시작하면 16ms 마다 커서를 따라 창을 옮기고, 놓으면 화면 안으로 맞춘다.
+   setPosition 은 배율(125%·200%) 화면에서 창 크기가 조금씩 변하는 일이 있어 setBounds 로 크기를 고정한다. */
+let dragTimer = null;
+let dragFrom = null;
+function stopDrag() {
+  if (!dragTimer) return;
+  clearInterval(dragTimer);
+  dragTimer = null;
+  if (win && !win.isDestroyed()) {
+    const b = win.getBounds();
+    win.setBounds(clampBounds(b.x, b.y, dragFrom.w, dragFrom.h));
+    saveState();
+  }
+  dragFrom = null;
+}
+ipcMain.on('win:dragStart', () => {
+  if (!win || win.isDestroyed()) return;
+  stopDrag();
+  const c = screen.getCursorScreenPoint();
+  const b = win.getBounds();
+  dragFrom = { dx: c.x - b.x, dy: c.y - b.y, w: b.width, h: b.height };
+  dragTimer = setInterval(() => {
+    if (!win || win.isDestroyed()) { stopDrag(); return; }
+    const p = screen.getCursorScreenPoint();
+    win.setBounds({ x: p.x - dragFrom.dx, y: p.y - dragFrom.dy, width: dragFrom.w, height: dragFrom.h });
+  }, 16);
+});
+ipcMain.on('win:dragEnd', () => stopDrag());
 
 ipcMain.handle('win:togglePin', () => {
   pinned = !pinned;

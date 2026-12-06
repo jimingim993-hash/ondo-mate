@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('ondomate', {
   isDesktop: true,
   platform: process.platform,
-  version: '1.0.0',
+  version: '1.0.1',
 
   /* 로컬 데이터 & 노션 설정 */
   load: () => ipcRenderer.invoke('data:load'),

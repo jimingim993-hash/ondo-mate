@@ -376,6 +376,54 @@
         showFeedback(fb, false, res.error || '저장에 실패했어요. 설정(⚙️)을 확인해 주세요.');
       }
     });
+
+    bindDragAnywhere();
+  }
+
+  /* 아무 데나 잡고 끌면 창이 따라온다 (v1.0.1)
+     -webkit-app-region:drag 는 Windows 에서 그 위 버튼 클릭을 '창 끌기'로 먹는 일이 있어 쓰지 않고,
+     눌러서 4px 이상 움직이면 main 이 커서를 따라 창을 옮긴다. 버튼·입력칸·슬라이더는 평소대로 동작하고,
+     접은 캡슐(펼치기 버튼)은 끌면 옮겨지고 그냥 누르면 펼쳐진다. */
+  function bindDragAnywhere() {
+    if (!api || !api.dragStart) return;
+    const NO_DRAG = 'input,textarea,select,a,label,[contenteditable],button:not([data-drag-ok])';
+    let start = null;
+    let dragging = false;
+    let suppressClick = false;
+
+    const finish = () => {
+      if (dragging) {
+        api.dragEnd();
+        suppressClick = true;
+        setTimeout(() => { suppressClick = false; }, 0);
+      }
+      dragging = false;
+      start = null;
+    };
+
+    document.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest(NO_DRAG)) return;
+      const t = e.target;
+      /* 스크롤바를 잡은 경우는 스크롤만 */
+      if (t.clientWidth && e.offsetX > t.clientWidth) return;
+      start = { x: e.screenX, y: e.screenY, id: e.pointerId, el: t };
+      dragging = false;
+    });
+    document.addEventListener('pointermove', (e) => {
+      if (!start || dragging) return;
+      if (Math.abs(e.screenX - start.x) + Math.abs(e.screenY - start.y) < 4) return;
+      dragging = true;
+      try { start.el.setPointerCapture(start.id); } catch {}
+      api.dragStart();
+    });
+    document.addEventListener('pointerup', finish);
+    document.addEventListener('pointercancel', finish);
+    document.addEventListener('lostpointercapture', finish);
+    window.addEventListener('blur', finish);
+    /* 끌고 난 직후의 클릭(캡슐 펼치기 등)은 무시 */
+    document.addEventListener('click', (e) => {
+      if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; }
+    }, true);
   }
 
   document.addEventListener('DOMContentLoaded', init);
