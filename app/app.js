@@ -760,7 +760,9 @@
   function renderInstall() {
     const banner = $('install-banner');
     if (!banner) return;
-    const can = !IS_DESKTOP && !inStandalone() && !installHidden();
+    let touch = false;
+    try { touch = window.matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); } catch {}
+    const can = !IS_DESKTOP && touch && !inStandalone() && !installHidden();
     banner.classList.toggle('hidden', !can);
     document.body.classList.toggle('has-install-banner', can);
     const hint = $('install-hint');

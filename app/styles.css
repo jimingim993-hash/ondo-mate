@@ -825,4 +825,9 @@ body.has-install-banner .widget-shell {
     right: 0;
     border-radius: 0;
   }
+
+  /* 큰 화면에서도 설치 안내 띠가 뜼면 그만큼 카드를 줄인다 */
+  body.has-install-banner .widget-shell {
+    height: min(740px, calc(100vh - 74px));
+  }
 }
