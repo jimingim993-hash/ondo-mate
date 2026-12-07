@@ -5,7 +5,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const notion = require('./notion');
 
-const APP_VERSION = '1.0.7';
+const APP_VERSION = '1.1.0';
 const WIN_W = 400;               // 공부메이트와 같은 크기 (v1.0.3)
 const WIN_H = 740;
 const MINI_W = 64;
@@ -25,6 +25,9 @@ app.setPath('userData', DATA_DIR);
 
 const DATA_FILE = path.join(DATA_DIR, 'ondomate-data.json');
 const NOTION_FILE = path.join(DATA_DIR, 'notion-config.json');
+/* v1.1.0 — 기기 간 동기화 코드. 내장 화면(file://)과 웹 화면(https)이 같은 코드를 보도록
+   브라우저 저장소가 아니라 앱 데이터 폴더에 적는다 (공부메이트와 같은 방식). */
+const SYNC_FILE = path.join(DATA_DIR, 'sync-config.json');
 const STATE_FILE = path.join(DATA_DIR, 'window-state.json');
 const LOCAL_INDEX = path.join(__dirname, '..', 'app', 'index.html');
 
@@ -632,6 +635,17 @@ ipcMain.handle('app:getAutoStart', () => getAutoStart());
 ipcMain.handle('app:setAutoStart', (_e, v) => {
   setAutoStart(v);
   return getAutoStart();
+});
+
+/* ── v1.1.0 기기 간 동기화 코드 (창 두 종류가 같은 코드를 쓰도록 파일로 공유) ── */
+ipcMain.handle('sync:load', () => {
+  const f = readJSON(SYNC_FILE, null);
+  if (!f || typeof f !== 'object') return null;
+  return { code: String(f.code || ''), lastOkAt: Number(f.lastOkAt) || 0 };
+});
+ipcMain.on('sync:save', (_e, cfg) => {
+  const c = cfg && typeof cfg === 'object' ? cfg : {};
+  writeJSON(SYNC_FILE, { code: String(c.code || ''), lastOkAt: Number(c.lastOkAt) || 0 });
 });
 
 ipcMain.on('win:hide', () => { if (win && !win.isDestroyed()) win.hide(); });

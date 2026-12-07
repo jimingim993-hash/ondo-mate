@@ -5,13 +5,17 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('ondomate', {
   isDesktop: true,
   platform: process.platform,
-  version: '1.0.7',
+  version: '1.1.0',
 
   /* 로컬 데이터 & 노션 설정 */
   load: () => ipcRenderer.invoke('data:load'),
   save: (json) => ipcRenderer.send('data:save', json),
   loadNotionConfig: () => ipcRenderer.invoke('notion:loadConfig'),
   saveNotionConfig: (cfg) => ipcRenderer.invoke('notion:saveConfig', cfg),
+
+  /* 기기 간 동기화 코드 (v1.1.0) — 내장 화면과 웹 화면이 같은 코드를 쓴다 */
+  loadSync: () => ipcRenderer.invoke('sync:load'),
+  saveSync: (cfg) => ipcRenderer.send('sync:save', cfg),
 
   /* 노션 API */
   testNotion: (cfg) => ipcRenderer.invoke('notion:test', cfg),

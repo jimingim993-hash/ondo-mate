@@ -1,13 +1,29 @@
 <!DOCTYPE html>
-<html lang="ko" data-app-version="1.0.7">
+<html lang="ko" data-app-version="1.1.0">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="only light" />
+  <meta name="theme-color" content="#FFFBF6" />
+  <meta name="description" content="오늘의 마음 온도와 포근 루틴을 노션 자기 탐색 저널에 쌓는 마음 온도 위젯" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="온도 메이트" />
   <title>온도 메이트 · 마음 온도 위젯</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body class="theme-light">
-  <!-- 접힌 캡슐 모드 -->
+  <!-- 웹(PWA)에서만: 홈 화면 설치 안내 -->
+  <div id="install-banner" class="install-banner hidden">
+    <button id="btn-install-banner" class="install-banner-btn" type="button">📲 홈 화면에 앱으로 설치하기</button>
+    <button id="btn-install-close" class="install-close" type="button" title="닫기">✕</button>
+  </div>
+
+  <!-- 접힌 캡슐 모드 (PC 위젯 전용) -->
   <div id="mini-view" class="mini-view hidden" title="클릭해서 펼치기">
     <div class="mini-drag-handle" title="끌어서 옮기기">⋮⋮</div>
     <button id="btn-expand" class="mini-expand-btn" type="button" data-drag-ok title="펼치기">
@@ -26,15 +42,18 @@
         <span class="brand-sub" id="today-date-label"></span>
       </div>
       <div class="titlebar-actions">
-        <button id="btn-pin" class="icon-btn" type="button" title="항상 위에 고정">📌</button>
-        <button id="btn-collapse" class="icon-btn" type="button" title="작게 접기">➖</button>
+        <button id="btn-pin" class="icon-btn desktop-only" type="button" title="항상 위에 고정">📌</button>
+        <button id="btn-collapse" class="icon-btn desktop-only" type="button" title="작게 접기">➖</button>
         <button id="btn-settings" class="icon-btn" type="button" title="노션 연결 및 설정">⚙️</button>
-        <button id="btn-hide" class="icon-btn" type="button" title="트레이로 숨기기">✕</button>
+        <button id="btn-hide" class="icon-btn desktop-only" type="button" title="트레이로 숨기기">✕</button>
       </div>
     </header>
 
     <!-- 메인 기록 화면 -->
     <main id="home-panel" class="panel-body">
+      <!-- 새 버전 알림 (웹·PWA) -->
+      <button id="update-chip" class="update-chip hidden" type="button">새 버전이 있어요 · 눌러서 새로고침</button>
+
       <!-- 캐릭터 + 오늘 마음 온도 카드 -->
       <section class="card hero-card">
         <div class="hero-top">
@@ -119,6 +138,41 @@
         <span class="settings-title">노션 연결 & 위젯 설정</span>
       </div>
 
+      <!-- 기기 간 자동 동기화 (v1.1.0) -->
+      <div class="card">
+        <div class="card-head">
+          <span class="section-label">☁️ 기기 간 자동 동기화</span>
+          <span id="sync-badge" class="status-pill disconnected">미연결</span>
+        </div>
+        <label class="field-label" for="sync-code">동기화 코드</label>
+        <div class="token-row">
+          <input id="sync-code" type="text" placeholder="예: om-k7q2-m9xd-p4tw" autocomplete="off" spellcheck="false" autocapitalize="off" />
+          <button id="btn-sync-random" class="ghost-btn" type="button">랜덤</button>
+        </div>
+        <p class="field-hint" id="sync-hint">폰·패드·PC에 같은 코드를 넣으면 서로 맞춰져요. 코드는 이 기기에만 저장돼요.</p>
+        <div class="settings-btn-row">
+          <button id="btn-sync-connect" class="primary-btn compact" type="button">연결</button>
+          <button id="btn-sync-now" class="ghost-btn" type="button">지금 동기화</button>
+        </div>
+        <div class="settings-btn-row">
+          <button id="btn-sync-copy" class="ghost-btn" type="button">코드 복사</button>
+          <button id="btn-sync-off" class="ghost-btn" type="button">연결 해제</button>
+        </div>
+        <p id="sync-when" class="field-hint"></p>
+        <p id="sync-feedback" class="feedback-msg hidden"></p>
+      </div>
+
+      <!-- 앱으로 설치 (웹·PWA 전용) -->
+      <div class="card web-only">
+        <div class="card-head">
+          <span class="section-label">📲 앱으로 설치</span>
+        </div>
+        <p class="field-hint" id="install-hint">홈 화면에 두고 앱처럼 열 수 있어요. 설치하면 인터넷이 잠깐 끊겨도 화면이 열려요.</p>
+        <div class="settings-btn-row">
+          <button id="btn-install" class="primary-btn compact" type="button">앱으로 설치하는 방법</button>
+        </div>
+      </div>
+
       <div class="card">
         <div class="card-head">
           <span class="section-label">노션 온도 기록장 연결</span>
@@ -132,6 +186,7 @@
         <label class="field-label" for="input-notion-db">기록을 쌓을 노션 페이지 (URL 또는 ID)</label>
         <input id="input-notion-db" type="text" placeholder="https://app.notion.com/p/42eda987170a81a4bfc0e462ac7d5510" />
         <p class="field-hint">일반 노션 페이지면 어디든 돼요. 페이지 URL을 그대로 붙여넣으면 ID를 알아서 찾아요.</p>
+        <p class="field-hint web-only" id="token-store-hint">토큰은 이 브라우저에만 저장되고, 저장·테스트할 때만 서버를 거쳐 노션으로 전달돼요(서버에 따로 보관하지 않아요).</p>
 
         <div class="settings-btn-row">
           <button id="btn-test-notion" class="ghost-btn" type="button">연결 테스트</button>
@@ -160,18 +215,21 @@
           </div>
           <input id="toggle-theme" type="checkbox" class="switch" />
         </div>
-        <div class="toggle-row">
+        <div class="toggle-row desktop-only-row">
           <div>
             <div class="toggle-title">컴퓨터 켜면 자동 실행</div>
             <div class="toggle-desc">윈도우를 켜면 위젯이 같이 열려요</div>
           </div>
           <input id="toggle-autostart" type="checkbox" class="switch" />
         </div>
+        <p class="field-hint web-only">웹·앱 버전은 화면을 열면 바로 시작해요. 기록은 이 기기와 동기화 코드로 이어진 기기에 함께 남아요.</p>
       </div>
 
-      <div class="version-foot">온도 메이트 v1.0.7 · 온도차 스튜디오</div>
+      <div class="version-foot">온도 메이트 v1.1.0 · 온도차 스튜디오</div>
     </section>
   </div>
+
+  <div id="toast" class="toast hidden" role="status"></div>
 
   <script src="app.js"></script>
 </body>

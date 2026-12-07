@@ -605,3 +605,224 @@ textarea:focus, input[type="text"]:focus, input[type="password"]:focus {
   color: var(--text-sub);
   font-weight: 600;
 }
+
+/* ══════════════════════════════════════════════════════════════
+   v1.1.0 — 폰·패드 앱(PWA) 지원
+   · 안드로이드 강제 다크 방지: color-scheme 은 'only light' 하나만 (공부메이트와 동일)
+   · 폰(터치)에서만 전체화면처럼, PC 위젯 창(400px) 레이아웃은 그대로
+   ══════════════════════════════════════════════════════════════ */
+
+html {
+  color-scheme: only light;
+}
+
+/* PC 전용 / 웹 전용 요소 */
+body.is-web .desktop-only,
+body.is-web .desktop-only-row {
+  display: none !important;
+}
+
+body.is-desktop .web-only {
+  display: none !important;
+}
+
+/* ── 홈 화면 설치 안내 띠 (웹·PWA) ── */
+.install-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--accent);
+  color: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(61, 44, 46, 0.18);
+}
+
+.install-banner-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  padding: 4px 2px;
+}
+
+.install-close {
+  border: none;
+  background: transparent;
+  color: #FFFFFF;
+  font-size: 14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.install-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* 설치 띠가 떠 있으면 위젯을 그만큼 내린다 */
+body.has-install-banner .widget-shell {
+  margin-top: 42px;
+}
+
+@media (max-width: 520px) and (pointer: coarse), (display-mode: standalone) {
+  body.has-install-banner .widget-shell {
+    height: calc(100% - 42px);
+    min-height: calc(100dvh - 42px);
+  }
+}
+
+/* ── 새 버전 알림 ── */
+.update-chip {
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 99px;
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ── 토스트 ── */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  max-width: min(92vw, 360px);
+  background: rgba(61, 44, 46, 0.94);
+  color: #FFFFFF;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 9px 13px;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  z-index: 90;
+  text-align: center;
+  word-break: keep-all;
+}
+
+/* ── 폰·패드(터치)에서 앱처럼 꽉 차게 ── */
+@media (max-width: 520px) and (pointer: coarse), (display-mode: standalone) {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    padding: 0;
+  }
+
+  .widget-shell {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    height: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .titlebar {
+    height: 48px;
+    padding: 0 12px;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .panel-body {
+    padding: 10px 10px calc(14px + env(safe-area-inset-bottom, 0px));
+    gap: 9px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 손가락으로 누르기 편한 크기 (36~44px) */
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 15px;
+  }
+
+  .chip {
+    padding: 8px 12px;
+    font-size: 12.5px;
+  }
+
+  .small-chips .chip {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+
+  .primary-btn {
+    padding: 13px 12px;
+    font-size: 13.5px;
+  }
+
+  .ghost-btn {
+    padding: 10px 13px;
+    font-size: 12.5px;
+  }
+
+  .back-btn {
+    padding: 9px 13px;
+    font-size: 13px;
+  }
+
+  /* 입력할 때 화면이 확대되지 않게 16px */
+  textarea,
+  input[type="text"],
+  input[type="password"] {
+    font-size: 16px;
+    padding: 11px 12px;
+  }
+
+  .title-input {
+    font-size: 16px;
+  }
+
+  .switch {
+    width: 44px;
+    height: 24px;
+  }
+
+  .install-banner {
+    padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  }
+}
+
+/* 마우스가 있는 큰 화면에서 웹으로 열면 가운데 카드로 */
+@media (min-width: 521px) and (pointer: fine) {
+  body.is-web {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #F3EADF;
+    padding: 16px;
+  }
+
+  body.is-web .widget-shell {
+    max-width: 420px;
+    height: min(740px, calc(100vh - 32px));
+    box-shadow: var(--shadow);
+  }
+
+  body.is-web .install-banner {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    border-radius: 0;
+  }
+}
